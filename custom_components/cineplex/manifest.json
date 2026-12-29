@@ -1,0 +1,12 @@
+{
+  "domain": "cineplex",
+  "name": "Cineplex Kinoprogramm",
+  "codeowners": ["@DHansel91"],
+  "config_flow": true,
+  "documentation": "https://github.com/DHansel91/cineplex-ha",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/DHansel91/cineplex-ha/issues",
+  "requirements": [],
+  "version": "1.0.0"
+}

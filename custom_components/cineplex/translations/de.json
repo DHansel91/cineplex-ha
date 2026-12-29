@@ -1,0 +1,49 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Cineplex – Stadt wählen",
+        "description": "Wähle die Stadt, in der dein Kino steht.",
+        "data": {
+          "city_slug": "Stadt"
+        }
+      },
+      "cinema": {
+        "title": "Kino wählen",
+        "description": "In {city} gibt es mehrere Kinos.",
+        "data": {
+          "cinema_id": "Kino"
+        }
+      }
+    },
+    "abort": {
+      "cannot_connect": "Cineplex.de ist nicht erreichbar oder hat die Anfrage abgelehnt.",
+      "invalid_data": "Auf cineplex.de wurden keine Kinodaten gefunden. Vermutlich wurde die Website umgebaut.",
+      "already_configured": "Dieses Kino ist bereits eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Cineplex – Optionen",
+        "data": {
+          "scan_interval": "Aktualisierungsintervall",
+          "days_ahead": "Zeitraum in Tagen"
+        },
+        "data_description": {
+          "days_ahead": "0 = alle veröffentlichten Vorstellungen, auch Vorverkauf in mehreren Monaten."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "program": {
+        "name": "Programm"
+      },
+      "next_show": {
+        "name": "Nächste Vorstellung"
+      }
+    }
+  }
+}

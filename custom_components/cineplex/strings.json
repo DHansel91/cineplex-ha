@@ -1,0 +1,49 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Cineplex – choose a city",
+        "description": "Choose the city of your cinema.",
+        "data": {
+          "city_slug": "City"
+        }
+      },
+      "cinema": {
+        "title": "Choose a cinema",
+        "description": "There are several cinemas in {city}.",
+        "data": {
+          "cinema_id": "Cinema"
+        }
+      }
+    },
+    "abort": {
+      "cannot_connect": "Cineplex.de cannot be reached or refused the request.",
+      "invalid_data": "No cinema data was found on cineplex.de. The website has probably changed.",
+      "already_configured": "This cinema is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Cineplex – options",
+        "data": {
+          "scan_interval": "Update interval",
+          "days_ahead": "Range in days"
+        },
+        "data_description": {
+          "days_ahead": "0 = all published shows, including advance sales months ahead."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "program": {
+        "name": "Programme"
+      },
+      "next_show": {
+        "name": "Next show"
+      }
+    }
+  }
+}
