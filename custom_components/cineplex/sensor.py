@@ -9,7 +9,8 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from typing import Any
 
-from homeassistant.components.sensor import SensorEntity
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
+from homeassistant.const import CONF_WEBHOOK_ID, EntityCategory
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -17,8 +18,9 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
-from .const import BASE_URL, DOMAIN
+from .const import DOMAIN
 from .coordinator import CineplexConfigEntry, CineplexCoordinator
+from .import_page import import_page_url
 
 
 async def async_setup_entry(
@@ -29,7 +31,11 @@ async def async_setup_entry(
     """Set up the sensors."""
     coordinator = entry.runtime_data
     async_add_entities(
-        [CineplexProgramSensor(coordinator), CineplexNextShowSensor(coordinator)]
+        [
+            CineplexProgramSensor(coordinator),
+            CineplexNextShowSensor(coordinator),
+            CineplexLastImportSensor(coordinator),
+        ]
     )
 
 
@@ -50,7 +56,10 @@ class CineplexSensor(CoordinatorEntity[CineplexCoordinator], SensorEntity):
             manufacturer="Cineplex",
             model="Kino",
             entry_type=DeviceEntryType.SERVICE,
-            configuration_url=f"{BASE_URL}/{coordinator.city_slug}/programm",
+            # "Visit" on the device page opens the page with the bookmark.
+            configuration_url=import_page_url(
+                coordinator.hass, coordinator.config_entry.data[CONF_WEBHOOK_ID]
+            ),
         )
 
 
@@ -67,14 +76,16 @@ class CineplexProgramSensor(CineplexSensor):
         super().__init__(coordinator, "program")
 
     @property
-    def native_value(self) -> int:
-        """Return the number of movies."""
+    def native_value(self) -> int | None:
+        """Return the number of movies, unknown before the first import."""
+        if self.coordinator.last_import is None:
+            return None
         return len(self.coordinator.data)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         """Return the programme in Kinoheld format."""
-        updated = self.coordinator.last_success
+        updated = self.coordinator.last_import
         return {
             "cinema_name": self.coordinator.cinema_name,
             "cinema_id": self.coordinator.cinema_id,
@@ -94,7 +105,7 @@ class CineplexNextShowSensor(CineplexSensor):
         super().__init__(coordinator, "next_show")
 
     async def async_added_to_hass(self) -> None:
-        """Move on to the next show between two downloads as well."""
+        """Move on to the next show as soon as one has begun."""
         await super().async_added_to_hass()
 
         @callback
@@ -140,3 +151,20 @@ class CineplexNextShowSensor(CineplexSensor):
             "auditorium": show["auditorium"],
             "ticket_url": show["url"],
         }
+
+
+class CineplexLastImportSensor(CineplexSensor):
+    """Time of the last import, useful for a reminder."""
+
+    _attr_icon = "mdi:bookmark-check"
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, coordinator: CineplexCoordinator) -> None:
+        """Initialize the sensor."""
+        super().__init__(coordinator, "last_import")
+
+    @property
+    def native_value(self) -> datetime | None:
+        """Return the time of the last import."""
+        return self.coordinator.last_import

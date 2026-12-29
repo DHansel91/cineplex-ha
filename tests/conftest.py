@@ -7,9 +7,13 @@ import json
 import pytest
 
 
-def make_page(key: str, value: list) -> str:
+def make_page(program: list, city: str = "amberg") -> str:
     """Build a page like cineplex.de, with the data split over two chunks."""
-    payload = '41:["$","$L43",null,' + json.dumps({"city": "x", key: value}) + "]\n"
+    payload = (
+        '41:["$","$L43",null,'
+        + json.dumps({"city": city, "programUIData": program}, separators=(",", ":"))
+        + "]\n"
+    )
     half = len(payload) // 2
     scripts = "".join(
         f"<script>self.__next_f.push({json.dumps([1, part])})</script>"
@@ -75,44 +79,6 @@ PROGRAM = [
 ]
 
 
-def _city(slug: str, name: str, centers: list[str], active: bool = True) -> dict:
-    return {
-        "cityIsActive": active,
-        "citySlug": slug,
-        "cityName": name,
-        "cityCenters": [
-            {
-                "centerIsActive": c[0] != "-",
-                "centerName": c.lstrip("-"),
-                "centerSlug": c.strip("-").lower().replace(" ", "-"),
-            }
-            for c in centers
-        ],
-    }
-
-
-CITIES = [
-    _city("muenster", "Münster", ["Cineplex Muenster", "Cinema Muenster", "-Open Air"]),
-    _city("amberg", "Amberg", ["Cineplex Amberg"]),
-    _city("alt", "Alt", ["Cineplex Alt"], active=False),
-]
-
-
 @pytest.fixture(autouse=True)
 def _enable_custom(enable_custom_integrations):
     """Allow the custom integration in tests."""
-
-
-@pytest.fixture
-def pages(aioclient_mock):
-    """Answer requests with the test pages."""
-    aioclient_mock.get("https://www.cineplex.de/", text=make_page("cityList", CITIES))
-    aioclient_mock.get(
-        "https://www.cineplex.de/amberg/programm",
-        text=make_page("programUIData", PROGRAM),
-    )
-    aioclient_mock.get(
-        "https://www.cineplex.de/muenster/programm",
-        text=make_page("programUIData", []),
-    )
-    return aioclient_mock

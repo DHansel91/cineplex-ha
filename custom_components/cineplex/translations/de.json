@@ -17,9 +17,10 @@
       }
     },
     "abort": {
-      "cannot_connect": "Cineplex.de ist nicht erreichbar oder hat die Anfrage abgelehnt.",
-      "invalid_data": "Auf cineplex.de wurden keine Kinodaten gefunden. Vermutlich wurde die Website umgebaut.",
       "already_configured": "Dieses Kino ist bereits eingerichtet."
+    },
+    "create_entry": {
+      "bookmark": "Fast fertig: Öffne jetzt diese Adresse in einem neuen Tab und lege dort das Lesezeichen an.\n\n`{url}`\n\nDu findest die Seite auch später auf der Geräteseite des Kinos."
     }
   },
   "options": {
@@ -27,11 +28,10 @@
       "init": {
         "title": "Cineplex – Optionen",
         "data": {
-          "scan_interval": "Aktualisierungsintervall",
           "days_ahead": "Zeitraum in Tagen"
         },
         "data_description": {
-          "days_ahead": "0 = alle veröffentlichten Vorstellungen, auch Vorverkauf in mehreren Monaten."
+          "days_ahead": "0 = alle importierten Vorstellungen, auch Vorverkauf in mehreren Monaten."
         }
       }
     }
@@ -43,6 +43,9 @@
       },
       "next_show": {
         "name": "Nächste Vorstellung"
+      },
+      "last_import": {
+        "name": "Letzter Import"
       }
     }
   }

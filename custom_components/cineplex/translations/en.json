@@ -17,9 +17,10 @@
       }
     },
     "abort": {
-      "cannot_connect": "Cineplex.de cannot be reached or refused the request.",
-      "invalid_data": "No cinema data was found on cineplex.de. The website has probably changed.",
       "already_configured": "This cinema is already configured."
+    },
+    "create_entry": {
+      "bookmark": "Almost done: open this address in a new tab and create the bookmark there.\n\n`{url}`\n\nYou can also find the page later on the device page of the cinema."
     }
   },
   "options": {
@@ -27,11 +28,10 @@
       "init": {
         "title": "Cineplex – options",
         "data": {
-          "scan_interval": "Update interval",
           "days_ahead": "Range in days"
         },
         "data_description": {
-          "days_ahead": "0 = all published shows, including advance sales months ahead."
+          "days_ahead": "0 = all imported shows, including advance sales months ahead."
         }
       }
     }
@@ -43,6 +43,9 @@
       },
       "next_show": {
         "name": "Next show"
+      },
+      "last_import": {
+        "name": "Last import"
       }
     }
   }

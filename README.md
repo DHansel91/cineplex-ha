@@ -1,9 +1,12 @@
 # Cineplex Kinoprogramm für Home Assistant
 
-Holt das Programm eines Cineplex-Kinos von [cineplex.de](https://www.cineplex.de) in Home Assistant.
-Die Sensoren haben denselben Aufbau wie die [Kinoheld-Integration](https://github.com/DHansel91/kinoheld-ha), damit die `kinoheld-card` sie anzeigen kann.
+Zeigt das Programm eines Cineplex-Kinos in Home Assistant. Die Sensoren haben denselben Aufbau wie die [Kinoheld-Integration](https://github.com/DHansel91/kinoheld-ha), damit die `kinoheld-card` sie anzeigen kann.
 
-Inoffizielles Projekt, nicht mit Cineplex verbunden. Es gibt keine offizielle Schnittstelle: Die Integration liest die Daten aus der normalen Programmseite. Nach einem Umbau der Website kann eine Anpassung nötig sein.
+Inoffizielles Projekt, nicht mit Cineplex verbunden.
+
+## So kommen die Daten herein
+
+Cineplex lehnt automatische Abrufe durch Home Assistant ab. Deshalb ruft diese Integration cineplex.de nie selbst auf. Du öffnest die Programmseite in deinem Browser und klickst auf ein Lesezeichen, das sie an dein Home Assistant im Heimnetz übergibt. Vorstellungen, die begonnen haben, verschwinden danach von selbst.
 
 ## Installation
 
@@ -13,14 +16,20 @@ Inoffizielles Projekt, nicht mit Cineplex verbunden. Es gibt keine offizielle Sc
 
 ## Einrichtung
 
-Einstellungen → Geräte & Dienste → Integration hinzufügen → **Cineplex Kinoprogramm** → Stadt wählen. In Städten mit mehreren Kinos folgt die Auswahl eines Kinos oder aller Kinos.
+1. Einstellungen → Geräte & Dienste → Integration hinzufügen → **Cineplex Kinoprogramm** → Stadt wählen.
+2. Die angezeigte Adresse in einem neuen Tab öffnen. Später führt die Schaltfläche **Besuchen** auf der Geräteseite dorthin.
+3. Die Schaltfläche **Kino → Home Assistant** in die Lesezeichenleiste ziehen.
 
-Unter **Konfigurieren**:
+Öffne die Importseite über die Adresse, unter der du Home Assistant normalerweise nutzt, denn sie wird im Lesezeichen gespeichert. Ändert sie sich, lege das Lesezeichen neu an.
 
-| Option | Standard | Bedeutung |
-|---|---|---|
-| Aktualisierungsintervall | 60 Minuten | mindestens 30 Minuten |
-| Zeitraum in Tagen | 0 | 0 = alle veröffentlichten Vorstellungen |
+## Programm importieren
+
+1. Lesezeichen anklicken: Die Programmseite von Cineplex öffnet sich.
+2. Dort noch einmal anklicken: Das Programm wird übertragen, ein Fenster zeigt das Ergebnis.
+
+Der Import geht nur im Heimnetz. Ohne Lesezeichen kannst du die gespeicherte Programmseite auf der Importseite hochladen.
+
+Die Importadresse enthält einen geheimen Schlüssel. Gib sie nicht weiter.
 
 ## Sensoren
 
@@ -28,9 +37,9 @@ Unter **Konfigurieren**:
 |---|---|---|
 | `sensor.cineplex_amberg_programm` | Anzahl Filme | `cinema_name`, `cinema_id`, `movie_count`, `movies`, `last_updated` |
 | `sensor.cineplex_amberg_nachste_vorstellung` | Filmtitel | `next_show`, `duration`, `genres`, `poster_url`, `url`, `auditorium`, `ticket_url` |
+| `sensor.cineplex_amberg_letzter_import` | Zeitpunkt des letzten Imports | – |
 
 Zusätzlich zum Kinoheld-Format: `age_rating` je Film sowie `auditorium`, `cinema`, `bookable` und `url` (Ticketkauf) je Vorstellung.
-Das Attribut `movies` wird nicht in der Datenbank aufgezeichnet, weil es dafür zu groß ist.
 
 ## Karte
 

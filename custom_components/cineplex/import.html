@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Import: __CINEMA__</title>
+<style>
+  :root { color-scheme: light dark; --accent: #0277bd; --line: #8885; }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 40rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+  h1 { font-size: 1.4rem; margin: 0 0 1rem; }
+  h2 { font-size: 1.05rem; margin: 2rem 0 .4rem; }
+  p, ol { margin: .4rem 0; }
+  ol { padding-left: 1.3rem; }
+  #status { border: 1px solid var(--line); border-left: 5px solid var(--accent); border-radius: 8px; padding: .8rem 1rem; }
+  #status.ok { border-left-color: #2e7d32; }
+  #status.error { border-left-color: #c62828; }
+  #bookmark { display: inline-block; margin: .6rem 0; padding: .6rem 1.1rem; border-radius: 8px; background: var(--accent); color: #fff; font-weight: 600; text-decoration: none; cursor: grab; }
+  textarea { box-sizing: border-box; width: 100%; height: 6rem; font: 12px/1.4 ui-monospace, monospace; }
+  summary { cursor: pointer; margin-top: 2rem; font-weight: 600; }
+  [hidden] { display: none; }
+</style>
+</head>
+<body>
+<h1>Kinoprogramm importieren: __CINEMA__</h1>
+<div id="status" role="status" hidden></div>
+
+<div id="setup">
+  <h2>1. Lesezeichen anlegen</h2>
+  <p>Zieh diese Schaltfläche in die Lesezeichenleiste deines Browsers. Falls die Leiste fehlt, blendet <b>Strg + Umschalt + B</b> sie ein.</p>
+  <a id="bookmark" href="#">Kino → Home Assistant</a>
+
+  <h2>2. Programm importieren</h2>
+  <ol>
+    <li>Klick auf das Lesezeichen. Beim ersten Klick öffnet sich die Programmseite von Cineplex.</li>
+    <li>Klick dort noch einmal darauf. Das Programm wird übertragen, und dieses Fenster zeigt das Ergebnis.</li>
+  </ol>
+  <p>Fragt der Browser wegen Pop-ups nach, erlaube sie für cineplex.de.</p>
+
+  <details>
+    <summary>Lesezeichen von Hand anlegen (z. B. am iPhone)</summary>
+    <p>Leg ein beliebiges Lesezeichen an, bearbeite es und ersetze die Adresse durch diesen Text:</p>
+    <textarea id="code" readonly aria-label="Adresse des Lesezeichens"></textarea>
+  </details>
+  <details>
+    <summary>Ohne Lesezeichen: gespeicherte Seite hochladen</summary>
+    <p>Öffne die <a id="program" target="_blank" rel="noopener">Programmseite</a>, speichere sie mit <b>Strg + S</b> als HTML-Datei und wähle die Datei hier aus:</p>
+    <input id="file" type="file" accept=".html,.htm,text/html" aria-label="Gespeicherte Programmseite">
+  </details>
+</div>
+
+<script>
+(() => {
+  const SITE = "https://www.cineplex.de";
+  const PAGE = "/" + __CITY__ + "/programm";
+  const HERE = location.origin + location.pathname;
+  const status = document.getElementById("status");
+
+  const show = (text, kind = "") => {
+    status.textContent = text;
+    status.className = kind;
+    status.hidden = false;
+  };
+
+  const ERRORS = {
+    wrong_city: (r) => `Das ist das Programm einer anderen Stadt (${r.city}).`,
+    no_data: () => "In der Seite war kein Kinoprogramm. Vielleicht hat Cineplex die Website umgebaut.",
+    too_large: () => "Die Datei ist zu groß.",
+  };
+
+  const upload = async (html) => {
+    show("Programm wird übernommen …");
+    try {
+      const response = await fetch(HERE, { method: "POST", headers: { "Content-Type": "text/plain" }, body: html });
+      const result = await response.json();
+      if (response.ok) {
+        show(`Fertig: ${result.movies} Filme mit ${result.shows} Vorstellungen importiert. Du kannst dieses Fenster schließen.`, "ok");
+      } else {
+        show((ERRORS[result.error] || (() => "Der Import ist fehlgeschlagen."))(result), "error");
+      }
+    } catch (err) {
+      show("Home Assistant hat die Daten nicht angenommen. Der Import geht nur im Heimnetz.", "error");
+    }
+  };
+
+  // The bookmark: runs on cineplex.de after a click, reads the programme page
+  // in the user's own browser and hands it to this page.
+  const bookmark = function (site, page, target) {
+    if (location.origin !== site) {
+      location.href = site + page;
+      return;
+    }
+    const win = window.open(target + "#import", "_blank");
+    if (!win) {
+      alert("Bitte Pop-ups für cineplex.de erlauben und noch einmal klicken.");
+      return;
+    }
+    const origin = new URL(target).origin;
+    const load = fetch(page).then((r) => {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.text();
+    });
+    load.catch(() => {});
+    let sent = false;
+    addEventListener("message", (event) => {
+      if (event.source !== win || event.origin !== origin || event.data !== "cineplex-ready" || sent) return;
+      sent = true;
+      load.then(
+        (html) => win.postMessage({ html }, origin),
+        (err) => win.postMessage({ error: String(err.message || err) }, origin),
+      );
+    });
+  };
+  const code = "javascript:" + encodeURIComponent(
+    `(${bookmark.toString().replace(/\n\s*/g, "\n")})(${JSON.stringify(SITE)},${JSON.stringify(PAGE)},${JSON.stringify(HERE)})`,
+  );
+
+  const link = document.getElementById("bookmark");
+  link.href = code;
+  link.addEventListener("click", (event) => {
+    event.preventDefault();
+    show("Nicht hier klicken, sondern in die Lesezeichenleiste ziehen.");
+  });
+  const area = document.getElementById("code");
+  area.value = code;
+  area.addEventListener("focus", () => area.select());
+  document.getElementById("program").href = SITE + PAGE;
+  document.getElementById("file").addEventListener("change", async (event) => {
+    const [file] = event.target.files;
+    if (file) upload(await file.text());
+  });
+
+  if (location.hash === "#import" && window.opener) {
+    document.getElementById("setup").hidden = true;
+    show("Warte auf die Daten von cineplex.de …");
+    let done = false;
+    const started = Date.now();
+    const timer = setInterval(() => {
+      if (Date.now() - started > 45000) {
+        clearInterval(timer);
+        show("Es sind keine Daten angekommen. Schließ dieses Fenster und klick das Lesezeichen noch einmal an.", "error");
+        return;
+      }
+      window.opener.postMessage("cineplex-ready", SITE);
+    }, 300);
+    addEventListener("message", (event) => {
+      if (event.origin !== SITE || event.source !== window.opener || done) return;
+      done = true;
+      clearInterval(timer);
+      if (typeof event.data?.html === "string") upload(event.data.html);
+      else show(`Die Programmseite ließ sich nicht laden (${event.data?.error || "unbekannter Fehler"}). Lade cineplex.de neu und versuch es noch einmal.`, "error");
+    });
+  }
+})();
+</script>
+</body>
+</html>

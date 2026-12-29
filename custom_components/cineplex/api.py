@@ -1,28 +1,25 @@
-"""Client and parser for the public Cineplex programme pages.
+"""Parser for the programme page of a Cineplex cinema.
 
-Cineplex has no public API. The programme is embedded as JSON in the normal
-HTML page (Next.js "flight" data). This module extracts that JSON and converts
-it into the structure used by the Kinoheld integration, so that the
-kinoheld-card can display it unchanged.
+The user sends the page from their own browser. The programme is embedded in it
+as JSON (Next.js "flight" data). This module extracts that JSON and converts it
+into the structure used by the Kinoheld integration, so that the kinoheld-card
+can display it unchanged.
 
 This module does not import Home Assistant and can be tested on its own.
 """
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
 import json
 import re
-from typing import Any
 import unicodedata
-
-import aiohttp
+from datetime import datetime, timedelta
+from typing import Any
 
 from .const import BASE_URL, TICKET_URL
 
 _PUSH_MARKER = "self.__next_f.push("
 _DECODER = json.JSONDecoder()
-_TIMEOUT = aiohttp.ClientTimeout(total=30)
 
 _LANGUAGE_FLAGS: dict[str, tuple[str, str]] = {
     # Same code and name as Kinoheld, so existing card filters keep working.
@@ -36,12 +33,12 @@ class CineplexError(Exception):
     """Base error."""
 
 
-class CineplexConnectionError(CineplexError):
-    """The website could not be reached."""
-
-
 class CineplexParseError(CineplexError):
-    """The website was reached, but the data was not found in it."""
+    """The page does not contain the expected data."""
+
+
+class CineplexWrongCityError(CineplexError):
+    """The page belongs to another city."""
 
 
 def slugify(text: str) -> str:
@@ -101,27 +98,6 @@ def extract_list(html: str, key: str) -> list[dict[str, Any]]:
     return value
 
 
-def parse_cities(html: str) -> list[dict[str, Any]]:
-    """Return all active cities with their active cinemas."""
-    cities: list[dict[str, Any]] = []
-    for city in extract_list(html, "cityList"):
-        if not city.get("cityIsActive") or not city.get("citySlug"):
-            continue
-        cinemas = [
-            {"id": c["centerSlug"], "name": c["centerName"]}
-            for c in city.get("cityCenters") or []
-            if c.get("centerIsActive") and c.get("centerSlug") and c.get("centerName")
-        ]
-        cities.append(
-            {
-                "slug": city["citySlug"],
-                "name": city.get("cityName") or city["citySlug"],
-                "cinemas": cinemas,
-            }
-        )
-    return sorted(cities, key=lambda c: slugify(c["name"]))
-
-
 def _flag(code: str, category: str, name: str) -> dict[str, str]:
     return {"code": code, "category": category, "name": name}
 
@@ -171,41 +147,27 @@ def _parse_show(title: str, performance: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def parse_program(
-    html: str,
-    city_slug: str,
-    *,
-    now: datetime,
-    cinema_name: str | None = None,
-    days_ahead: int = 0,
-) -> list[dict[str, Any]]:
-    """Return the programme in Kinoheld format, ordered by next show.
+def parse_program(html: str, city_slug: str) -> list[dict[str, Any]]:
+    """Return all movies of the page with all their shows."""
+    city = re.search(r'"city":"([^"]+)","programUIData":', extract_payload(html))
+    if city and city[1] != city_slug:
+        raise CineplexWrongCityError(city[1])
 
-    *now* must be timezone aware. Shows that have already begun are left out.
-    """
-    limit = now + timedelta(days=days_ahead) if days_ahead else None
     movies: list[dict[str, Any]] = []
-
     for movie in extract_list(html, "programUIData"):
         title = (_clean(movie.get("movieTitle")) or "").strip()
         if not title:
             continue
 
-        shows: list[tuple[datetime, dict[str, Any]]] = []
+        shows: list[dict[str, Any]] = []
         for performance in movie.get("performances") or []:
             try:
                 begin = datetime.fromisoformat(performance["performanceDateAndTime"])
-                show = _parse_show(title, performance)
+                if begin.tzinfo is None:
+                    continue
+                shows.append(_parse_show(title, performance))
             except (KeyError, TypeError, ValueError):
                 continue  # one broken entry must not hide the whole programme
-            if cinema_name and show["cinema"] != cinema_name:
-                continue
-            if begin <= now or (limit and begin > limit):
-                continue
-            shows.append((begin, show))
-        if not shows:
-            continue
-        shows.sort(key=lambda item: item[0])
 
         poster = movie.get("moviePoster")
         poster_url = _clean(poster.get("url")) if isinstance(poster, dict) else None
@@ -223,43 +185,45 @@ def parse_program(
                 "url": f"{BASE_URL}{details or f'/{city_slug}/programm'}",
                 "poster_url": poster_url,
                 "thumbnail_url": poster_url,
-                "next_show": shows[0][1]["beginning"],
-                "show_count": len(shows),
-                "shows": [show for _, show in shows],
+                "shows": shows,
                 # Extra field, not part of the Kinoheld format.
                 "age_rating": _clean(movie.get("movieAgeRating")),
             }
         )
-
-    movies.sort(key=lambda m: datetime.fromisoformat(m["next_show"]))
     return movies
 
 
-class CineplexClient:
-    """Load pages from cineplex.de."""
-
-    def __init__(self, session: aiohttp.ClientSession) -> None:
-        """Initialize the client."""
-        self._session = session
-
-    async def _get(self, path: str) -> str:
-        try:
-            async with self._session.get(
-                f"{BASE_URL}{path}",
-                headers={"Accept": "text/html"},
-                timeout=_TIMEOUT,
-            ) as resp:
-                resp.raise_for_status()
-                return await resp.text()
-        except aiohttp.ClientResponseError as err:
-            raise CineplexConnectionError(f"HTTP {err.status}") from err
-        except (aiohttp.ClientError, TimeoutError) as err:
-            raise CineplexConnectionError(str(err) or type(err).__name__) from err
-
-    async def get_cities_page(self) -> str:
-        """Return the HTML of the start page, which holds the city list."""
-        return await self._get("/")
-
-    async def get_program_page(self, city_slug: str) -> str:
-        """Return the HTML of the programme page of a city."""
-        return await self._get(f"/{city_slug}/programm")
+def upcoming_program(
+    movies: list[dict[str, Any]],
+    *,
+    now: datetime,
+    cinema_name: str | None = None,
+    days_ahead: int = 0,
+) -> list[dict[str, Any]]:
+    """Return the movies in Kinoheld format, without shows that have begun."""
+    limit = now + timedelta(days=days_ahead) if days_ahead else None
+    result: list[tuple[datetime, dict[str, Any]]] = []
+    for movie in movies:
+        shows = [
+            (begin, show)
+            for show in movie["shows"]
+            if (begin := datetime.fromisoformat(show["beginning"])) > now
+            and (limit is None or begin <= limit)
+            and (cinema_name is None or show["cinema"] == cinema_name)
+        ]
+        if not shows:
+            continue
+        shows.sort(key=lambda item: item[0])
+        result.append(
+            (
+                shows[0][0],
+                {
+                    **movie,
+                    "next_show": shows[0][1]["beginning"],
+                    "show_count": len(shows),
+                    "shows": [show for _, show in shows],
+                },
+            )
+        )
+    result.sort(key=lambda item: item[0])
+    return [movie for _, movie in result]

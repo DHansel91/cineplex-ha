@@ -6,11 +6,12 @@ import pytest
 
 from custom_components.cineplex.api import (
     CineplexParseError,
-    parse_cities,
+    CineplexWrongCityError,
     parse_program,
+    upcoming_program,
 )
 
-from .conftest import CITIES, PROGRAM, make_page
+from .conftest import PROGRAM, make_page
 
 NOW = datetime.fromisoformat("2026-12-29T20:00:00+01:00")
 KINOHELD_KEYS = {
@@ -29,8 +30,8 @@ KINOHELD_KEYS = {
 
 
 def _parse(**kwargs):
-    return parse_program(
-        make_page("programUIData", PROGRAM), "amberg", now=NOW, **kwargs
+    return upcoming_program(
+        parse_program(make_page(PROGRAM), "amberg"), now=NOW, **kwargs
     )
 
 
@@ -68,12 +69,8 @@ def test_filters() -> None:
     assert _parse(cinema_name="gibt es nicht") == []
 
 
-def test_changed_website() -> None:
+def test_wrong_pages() -> None:
     with pytest.raises(CineplexParseError):
-        parse_program("<html></html>", "amberg", now=NOW)
-
-
-def test_cities() -> None:
-    cities = parse_cities(make_page("cityList", CITIES))
-    assert [c["slug"] for c in cities] == ["amberg", "muenster"]
-    assert len(cities[1]["cinemas"]) == 2
+        parse_program("<html></html>", "amberg")
+    with pytest.raises(CineplexWrongCityError):
+        parse_program(make_page(PROGRAM, "ulm"), "amberg")
